@@ -51,7 +51,7 @@ class TestAlmacen(unittest.TestCase):
 
         self.assertEqual(cargadas, set())
         self.assertEqual(len(avisos), 1)
-        self.assertEqual(avisos[0]["tipo"], "aviso")
+        self.assertEqual(avisos[0]["tipo"], "error")
         self.assertIn("no se pudo leer", avisos[0]["mensaje"])
 
         respaldos = list(self.ruta.parent.glob("progreso.json.dañado-*"))
@@ -92,14 +92,15 @@ class TestAlmacen(unittest.TestCase):
         almacen = Almacen(self.ruta)
         almacen.guardar({clave_original})
 
-        original_replace = Path.replace
+        import almacen as mod_almacen
+        original_replace = mod_almacen.os.replace
 
-        def replace_que_falla(self, target):
-            if self == almacen.ruta_temporal:
+        def replace_que_falla(src, dst):
+            if str(src) == str(almacen.ruta_temporal):
                 raise OSError("fallo simulado al reemplazar")
-            return original_replace(self, target)
+            return original_replace(src, dst)
 
-        with unittest.mock.patch("pathlib.Path.replace", new=replace_que_falla):
+        with unittest.mock.patch("almacen.os.replace", new=replace_que_falla):
             ok, error = almacen.guardar({"otra|clave|sub"})
 
         self.assertFalse(ok)
