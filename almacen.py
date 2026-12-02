@@ -68,7 +68,7 @@ class Almacen:
         if not self._estructura_valida(datos):
             return self._recuperar_archivo_danado(avisos)
 
-        return set(datos["completadas"]), avisos
+        return self._extraer_completadas(datos), avisos
 
     def guardar(self, completadas: set[str] | list[str]) -> tuple[bool, str | None]:
         """Guarda el progreso. Devuelve (éxito, mensaje de error)."""
@@ -107,9 +107,13 @@ class Almacen:
         if not isinstance(datos, dict):
             return False
         completadas = datos.get("completadas")
+        return isinstance(completadas, list)
+
+    def _extraer_completadas(self, datos: dict) -> set[str]:
+        completadas = datos.get("completadas", [])
         if not isinstance(completadas, list):
-            return False
-        return all(isinstance(clave, str) for clave in completadas)
+            return set()
+        return {clave for clave in completadas if isinstance(clave, str)}
 
     def _recuperar_archivo_danado(
         self, avisos: list[dict[str, str]]
