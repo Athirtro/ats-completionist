@@ -78,13 +78,13 @@ class TestAlmacen(unittest.TestCase):
 
     def test_ignora_claves_que_no_son_texto(self):
         self.ruta.write_text(
-            json.dumps({"completadas": ["válida|clave|sub", 123, None, "otra|clave|sub"]}),
+            json.dumps({"completadas": ["valida|clave|sub", 123, None, "otra|clave|sub"]}),
             encoding="utf-8",
         )
 
         cargadas, avisos = Almacen(self.ruta).cargar()
 
-        self.assertEqual(cargadas, {"válida|clave|sub", "otra|clave|sub"})
+        self.assertEqual(cargadas, {"valida|clave|sub", "otra|clave|sub"})
         self.assertEqual(avisos, [])
 
     def test_fallo_de_guardado_no_rompe_el_archivo_anterior(self):
@@ -96,7 +96,7 @@ class TestAlmacen(unittest.TestCase):
         original_replace = mod_almacen.os.replace
 
         def replace_que_falla(src, dst):
-            if str(src) == str(almacen.ruta_temporal):
+            if str(src).endswith(".tmp") and "progreso.json." in str(Path(src).name):
                 raise OSError("fallo simulado al reemplazar")
             return original_replace(src, dst)
 
