@@ -6,25 +6,55 @@ Aplicación de escritorio sencilla para llevar el avance en el juego base de
 **American Truck Simulator** (sin DLCs). La meta es completar los objetivos
 principales dentro de **California, Nevada y Arizona**.
 
-La aplicación incluye **3 categorías** y **9 tareas** de completado, con
-progreso total, progreso por categoría y guardado automático.
+La aplicación incluye **3 categorías**, **11 tareas** y **36 subtareas** marcables, con
+progreso total, progreso por categoría/tarea y guardado automático.
 
 ## Objetivos incluidos
 
 ### Progresión y Negocio
-- **Comprar tu primer camión propio:** Dejar de hacer trabajos rápidos y gestionar tu propio vehículo.
-- **Mejorar tu garaje inicial al máximo y llenarlo (5 camiones y 5 conductores):** Experimentar la gestión básica de flota y ver ingresos pasivos.
-- **Comprar un segundo garaje en otro estado:** Expandir tu empresa fuera de tu ciudad base (dentro de California, Nevada o Arizona).
-- **Alcanzar el nivel 20-25 de conductor:** Suficiente para desbloquear todas las piezas de personalización y casi todas las habilidades.
+- **Comprar tu primer camión propio**
+  - Completar trabajos rápidos hasta poder comprar un camión.
+  - Comprar tu primer camión en un concesionario.
+  - Realizar tu primer trabajo con camión propio.
+- **Mejorar tu garaje inicial y formar una flota**
+  - Mejorar el garaje inicial a su capacidad máxima.
+  - Tener 5 camiones en el garaje inicial.
+  - Contratar 5 conductores en el garaje inicial.
+- **Expandir tu empresa a otro estado**
+  - Comprar un segundo garaje en otro estado (CA, NV o AZ).
+  - Tener al menos 1 camión en el segundo garaje.
+  - Tener al menos 1 conductor trabajando en el segundo garaje.
+- **Alcanzar el nivel 25 de conductor**
+  - Alcanzar el nivel 5 / 10 / 15 / 20 / 25.
 
 ### Conducción y Habilidad
-- **Completar un viaje de larga distancia (+1,000 millas / 1,600 km):** Vivir la experiencia real de ruta cruzando los estados del juego base.
-- **Entregar una carga frágil, urgente o peligrosa (ADR) sin daños:** Lograr una entrega perfecta con bonificación máxima.
-- **Estacionar un remolque articulado en dificultad máxima (90 XP):** Dominar la maniobra más difícil del juego sin usar el aparcamiento automático.
+- **Completar viajes de larga distancia**
+  - Completar un viaje de al menos 1,000 mi / 1,600 km.
+  - Completar un viaje largo que cruce a otro estado.
+- **Entregar cargas especiales sin daños**
+  - Entregar una carga frágil sin daños.
+  - Entregar una carga de alto valor sin daños.
+  - Entregar una carga Just-in-Time (importante o urgente) sin daños.
+- **Dominar las cargas peligrosas (ADR)**
+  - Desbloquear la habilidad ADR.
+  - Entregar una carga ADR sin daños.
+  - Entregar cargas ADR de 3 clases distintas sin daños.
+- **Dominar el estacionamiento difícil**
+  - Activar la dificultad de estacionamiento difícil.
+  - Completar un estacionamiento difícil con remolque.
+  - Completar 3 estacionamientos difíciles en ciudades distintas.
 
 ### Exploración
-- **Visitar al menos 15-20 ciudades distintas:** Conocer la variedad de paisajes del juego base (California, Nevada y Arizona).
-- **Activar 10 miradores (Viewpoints):** Ver las cinemáticas de los lugares más emblemáticos del mapa base.
+- **Descubrir ciudades del juego base**
+  - Descubrir 10 / 20 / 30 / 40 ciudades.
+  - Descubrir las 48 ciudades del juego base (22 en California, 10 en Nevada y 16 en Arizona).
+- **Cubrir los tres estados del juego base**
+  - Visitar al menos 1 ciudad en California, Nevada y Arizona.
+- **Activar miradores (Viewpoints) del juego base**
+  - Activar 5 / 10 miradores.
+  - Activar los 14 miradores documentados de CA/NV/AZ (11 en California y 3 en Arizona; Nevada no tiene viewpoints propios del juego base).
+
+> Conteos basados en el juego base de ATS (California/Nevada incluidos; Arizona es DLC de mapa gratuito). Las ciudades y viewpoints pueden variar con reworks/actualizaciones; las cifras usadas corresponden a la documentación actual de la wiki de Truck Simulator.
 
 ## Ejecutable para Windows (sin instalar Python)
 
@@ -93,7 +123,7 @@ En la primera ejecución se crea el archivo `progreso.json` junto a `app.py`. Si
 
 ## Cómo se usa
 
-- Arriba, fijo en pantalla, verás el avance total, por ejemplo: **«3 de 9 — 33,3 %»**.
+- Arriba, fijo en pantalla, verás el avance total, por ejemplo: **«3 de 36 — 8,3 %»**.
 - La lista está agrupada por categorías. Pulsa una categoría para desplegarla/contraerla y usa **«Expandir todo»** / **«Contraer todo»** según necesites.
 - Marca la casilla cuando completes una tarea. Puedes desmarcarla en cualquier momento.
 - Cada cambio se guarda de inmediato; no hay botón de guardar.
@@ -103,19 +133,19 @@ Si el archivo `progreso.json` está dañado, la aplicación no se cierra: muestr
 
 ## Formato del progreso
 
-El archivo JSON solo guarda las tareas completadas:
+El archivo JSON solo guarda las subtareas/tareas completadas:
 
 ```json
 {
-  "_formato": "Tareas completadas. Clave: Categoria|Tarea. Este archivo lo gestiona la aplicación; no hace falta editarlo a mano.",
-  "version": 1,
+  "_formato": "Subtareas completadas. Clave: Categoria|Tarea|Subtarea (o Categoria|Tarea para tareas sin subtareas). Este archivo lo gestiona la aplicación; no hace falta editarlo a mano.",
+  "version": 2,
   "completadas": [
-    "Progresión y Negocio|Comprar tu primer camión propio"
+    "Progresión y Negocio|Comprar tu primer camión propio|Comprar tu primer camión en un concesionario"
   ]
 }
 ```
 
-La clave de cada tarea tiene el formato `Categoria|Tarea`. El archivo se escribe de forma atómica para evitar corrupciones si la app se cierra de golpe.
+La clave de cada ítem marcable tiene el formato `Categoria|Tarea|Subtarea` (o `Categoria|Tarea` para tareas sin subtareas). El archivo se escribe de forma atómica para evitar corrupciones si la app se cierra de golpe.
 
 `progreso.json` es un dato personal y está excluido del repositorio mediante `.gitignore`.
 
@@ -148,9 +178,9 @@ python -m unittest discover -s tests -v
 
 Las pruebas verifican, entre otras cosas:
 
-- Que se generan exactamente **9** tareas en **3** categorías.
+- Que se generan exactamente **36** ítems marcables en **3** categorías y **11** tareas.
 - Que el porcentaje y su formato son correctos.
-- Que marcar, desmarcar y reiniciar persisten al volver a abrir la app.
+- Que marcar, desmarcar, marcar tarea padre y reiniciar persisten al volver a abrir la app.
 - Que un JSON dañado se respalda y la aplicación sigue funcionando.
 - Que las claves inexistentes se ignoran en lugar de contar en el avance.
 

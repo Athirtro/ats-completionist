@@ -11,7 +11,9 @@ const estado = {
   total: 0,
   completadas: new Set(),
   clavesPorCategoria: new Map(),
+  clavesPorTarea: new Map(),
   detallesCategoria: new Map(),
+  detallesTarea: new Map(),
   deseos: new Map(),
   cola: Promise.resolve(),
 };
@@ -124,47 +126,26 @@ function renderizarLista(arbol) {
   const partes = [];
 
   arbol.forEach((categoria) => {
-    const claves = [];
-    const filas = (categoria.tareas || [])
-      .map((tarea) => {
-        const clave = [categoria.categoria, tarea.tarea].join("|");
-        claves.push(clave);
-
-        const completada = estado.completadas.has(clave);
-        const nombreCompleto = `${categoria.categoria} · ${tarea.tarea}`;
-
-        return `
-          <label class="fila-tarea${completada ? " completada" : ""}" title="${escapar(nombreCompleto)}">
-            <input
-              class="form-check-input casilla"
-              type="checkbox"
-              data-clave="${escapar(clave)}"
-              aria-label="${escapar(nombreCompleto)}"
-              ${completada ? "checked" : ""}
-            />
-            <span class="contenido-tarea">
-              <span class="nombre-tarea">${escapar(tarea.tarea)}</span>
-              ${tarea.detalle ? `<span class="detalle-tarea">${escapar(tarea.detalle)}</span>` : ""}
-            </span>
-          </label>`;
-      })
+    const clavesCategoria = [];
+    const filasTareas = (categoria.tareas || [])
+      .map((tarea) => renderizarTarea(categoria.categoria, tarea, clavesCategoria))
       .join("");
 
-    estado.clavesPorCategoria.set(categoria.categoria, claves);
+    estado.clavesPorCategoria.set(categoria.categoria, clavesCategoria);
 
     partes.push(`
       <details class="grupo-categoria" data-categoria="${escapar(categoria.categoria)}" open>
         <summary>
           <span class="nombre-categoria">${escapar(categoria.categoria)}</span>
           <span class="avance-grupo">
-            <span class="texto-avance">0 de ${formatearNumero(claves.length)}</span>
+            <span class="texto-avance">0 de ${formatearNumero(clavesCategoria.length)}</span>
             <span class="barra-mini" aria-hidden="true">
               <span class="barra-mini-relleno"></span>
             </span>
           </span>
         </summary>
         <div class="contenido-grupo">
-          <div class="lista-tareas">${filas}</div>
+          <div class="lista-tareas">${filasTareas}</div>
         </div>
       </details>`);
   });
@@ -172,12 +153,99 @@ function renderizarLista(arbol) {
   elementos.lista.innerHTML = partes.join("");
 
   estado.detallesCategoria.clear();
+  estado.detallesTarea.clear();
   elementos.lista.querySelectorAll("details.grupo-categoria").forEach((detalle) => {
     estado.detallesCategoria.set(detalle.dataset.categoria, detalle);
     detalle.addEventListener("toggle", actualizarBotonExpandir);
   });
+  elementos.lista.querySelectorAll("details.grupo-tarea").forEach((detalle) => {
+    estado.detallesTarea.set(detalle.dataset.claveGrupo, detalle);
+    detalle.addEventListener("toggle", actualizarBotonExpandir);
+  });
 
   actualizarBotonExpandir();
+}
+
+function renderizarTarea(nombreCategoria, tarea, clavesCategoria) {
+  const subtareas = tarea.subtareas || [];
+  if (subtareas.length > 0) {
+    const claveGrupo = tarea.clave_grupo || [nombreCategoria, tarea.tarea].join("|");
+    const claves = subtareas.map((s) => s.clave);
+    claves.forEach((c) => clavesCategoria.push(c));
+    estado.clavesPorTarea.set(claveGrupo, claves);
+
+    const filasSubtareas = subtareas
+      .map((subtarea) => renderizarHoja(nombreCategoria, tarea.tarea, subtarea))
+      .join("");
+
+    return `
+      <details class="grupo-tarea" data-clave-grupo="${escapar(claveGrupo)}" data-categoria="${escapar(nombreCategoria)}" open>
+        <summary>
+          <label class="etiqueta-tarea-padre" title="${escapar(nombreCategoria + " · " + tarea.tarea)}">
+            <input
+              class="form-check-input casilla casilla-padre"
+              type="checkbox"
+              data-clave="${escapar(claveGrupo)}"
+              data-tipo="grupo"
+              aria-label="Marcar todas las subtareas de ${escapar(tarea.tarea)}"
+            />
+            <span class="contenido-tarea">
+              <span class="nombre-tarea">${escapar(tarea.tarea)}</span>
+              ${tarea.detalle ? `<span class="detalle-tarea">${escapar(tarea.detalle)}</span>` : ""}
+            </span>
+          </label>
+          <span class="avance-grupo avance-tarea">
+            <span class="texto-avance">0 de ${formatearNumero(claves.length)}</span>
+            <span class="barra-mini" aria-hidden="true">
+              <span class="barra-mini-relleno"></span>
+            </span>
+          </span>
+        </summary>
+        <div class="contenido-subtareas">${filasSubtareas}</div>
+      </details>`;
+  }
+
+  const clave = tarea.clave || [nombreCategoria, tarea.tarea].join("|");
+  clavesCategoria.push(clave);
+  estado.clavesPorTarea.set(clave, [clave]);
+  const completada = estado.completadas.has(clave);
+  const nombreCompleto = `${nombreCategoria} · ${tarea.tarea}`;
+
+  return `
+    <label class="fila-tarea${completada ? " completada" : ""}" title="${escapar(nombreCompleto)}">
+      <input
+        class="form-check-input casilla"
+        type="checkbox"
+        data-clave="${escapar(clave)}"
+        data-tipo="hoja"
+        aria-label="${escapar(nombreCompleto)}"
+        ${completada ? "checked" : ""}
+      />
+      <span class="contenido-tarea">
+        <span class="nombre-tarea">${escapar(tarea.tarea)}</span>
+        ${tarea.detalle ? `<span class="detalle-tarea">${escapar(tarea.detalle)}</span>` : ""}
+      </span>
+    </label>`;
+}
+
+function renderizarHoja(nombreCategoria, nombreTarea, subtarea) {
+  const completada = estado.completadas.has(subtarea.clave);
+  const nombreCompleto = `${nombreCategoria} · ${nombreTarea} · ${subtarea.subtarea}`;
+  return `
+    <label class="fila-tarea fila-subtarea${completada ? " completada" : ""}" title="${escapar(nombreCompleto)}">
+      <input
+        class="form-check-input casilla"
+        type="checkbox"
+        data-clave="${escapar(subtarea.clave)}"
+        data-tipo="hoja"
+        aria-label="${escapar(nombreCompleto)}"
+        ${completada ? "checked" : ""}
+      />
+      <span class="contenido-tarea">
+        <span class="nombre-tarea">${escapar(subtarea.subtarea)}</span>
+        ${subtarea.detalle ? `<span class="detalle-tarea">${escapar(subtarea.detalle)}</span>` : ""}
+      </span>
+    </label>`;
 }
 
 /* -------------------------------------------------------------- Interacción */
@@ -186,7 +254,7 @@ function configurarBotones() {
   elementos.lista.addEventListener("change", alCambiarCasilla);
 
   elementos.botonExpandir.addEventListener("click", () => {
-    const detalles = Array.from(document.querySelectorAll("details.grupo-categoria"));
+    const detalles = Array.from(document.querySelectorAll("details.grupo-categoria, details.grupo-tarea"));
     const todosAbiertos = detalles.length > 0 && detalles.every((detalle) => detalle.open);
     detalles.forEach((detalle) => {
       detalle.open = !todosAbiertos;
@@ -214,7 +282,7 @@ function actualizarBotonExpandir() {
   if (!elementos.botonExpandir) {
     return;
   }
-  const detalles = Array.from(document.querySelectorAll("details.grupo-categoria"));
+  const detalles = Array.from(document.querySelectorAll("details.grupo-categoria, details.grupo-tarea"));
   const todosAbiertos = detalles.length > 0 && detalles.every((detalle) => detalle.open);
   elementos.botonExpandir.textContent = todosAbiertos ? "Contraer todo" : "Expandir todo";
 }
@@ -227,63 +295,95 @@ function alCambiarCasilla(evento) {
 
   const clave = casilla.dataset.clave;
   const completada = casilla.checked;
-  const detalle = casilla.closest("details.grupo-categoria");
-  const categoria = detalle ? detalle.dataset.categoria : null;
+  const tipo = casilla.dataset.tipo || "hoja";
+  const detalleCategoria = casilla.closest("details.grupo-categoria");
+  const categoria = detalleCategoria ? detalleCategoria.dataset.categoria : null;
+  const detalleTarea = casilla.closest("details.grupo-tarea");
+  const claveGrupo = detalleTarea ? detalleTarea.dataset.claveGrupo : null;
 
-  estado.deseos.set(clave, completada);
+  if (tipo === "grupo") {
+    aplicarGrupoLocal(clave, completada);
+  } else {
+    estado.deseos.set(clave, completada);
+    aplicarHojaLocal(clave, completada);
+  }
+
+  actualizarVisualGrupo(claveGrupo);
+  actualizarContadorCategoria(categoria);
+  actualizarCabecera();
+  encolarGuardado(clave, completada, casilla, categoria, claveGrupo, tipo);
+}
+
+function aplicarHojaLocal(clave, completada) {
   if (completada) {
     estado.completadas.add(clave);
   } else {
     estado.completadas.delete(clave);
   }
+  const casilla = document.querySelector(`input.casilla[data-tipo="hoja"][data-clave="${cssEscape(clave)}"]`);
+  if (casilla) {
+    marcarVisualmente(casilla, completada);
+  }
+}
 
-  marcarVisualmente(casilla, completada);
-  actualizarContadorCategoria(categoria);
-  actualizarCabecera();
-  encolarGuardado(clave, completada, casilla, categoria);
+function aplicarGrupoLocal(claveGrupo, completada) {
+  const claves = estado.clavesPorTarea.get(claveGrupo) || [];
+  claves.forEach((clave) => {
+    estado.deseos.set(clave, completada);
+    aplicarHojaLocal(clave, completada);
+  });
+  actualizarVisualGrupo(claveGrupo);
 }
 
 function marcarVisualmente(casilla, completada) {
   casilla.checked = completada;
+  casilla.indeterminate = false;
   const fila = casilla.closest(".fila-tarea");
   if (fila) {
     fila.classList.toggle("completada", completada);
   }
 }
 
-function encolarGuardado(clave, completada, casilla, categoria) {
+function encolarGuardado(clave, completada, casilla, categoria, claveGrupo, tipo) {
   estado.cola = estado.cola.then(async () => {
     try {
       const respuesta = await window.pywebview.api.marcar(clave, completada);
       if (!respuesta || respuesta.ok !== true) {
-        manejarFalloDeGuardado(clave, completada, casilla, categoria, respuesta ? respuesta.error : null);
+        manejarFalloDeGuardado(clave, completada, casilla, categoria, claveGrupo, tipo, respuesta ? respuesta.error : null);
         return;
       }
 
       ocultarAvisoGuardado();
-      actualizarCabecera(respuesta);
+      sincronizarDesdeRespuesta(respuesta);
     } catch (error) {
-      manejarFalloDeGuardado(clave, completada, casilla, categoria, null);
+      manejarFalloDeGuardado(clave, completada, casilla, categoria, claveGrupo, tipo, null);
     }
   });
 }
 
-function manejarFalloDeGuardado(clave, completada, casilla, categoria, mensaje) {
-  // Solo revertimos si el usuario no volvió a cambiar esta misma casilla.
-  if (estado.deseos.get(clave) === completada) {
-    const nuevoEstado = !completada;
-    estado.deseos.set(clave, nuevoEstado);
+function sincronizarDesdeRespuesta(respuesta) {
+  actualizarTodosLosContadores();
+  actualizarCabecera(respuesta);
+}
 
-    if (nuevoEstado) {
-      estado.completadas.add(clave);
-    } else {
-      estado.completadas.delete(clave);
+function manejarFalloDeGuardado(clave, completada, casilla, categoria, claveGrupo, tipo, mensaje) {
+  const nuevoEstado = !completada;
+  if (tipo === "grupo") {
+    const claves = estado.clavesPorTarea.get(clave) || [];
+    const debeRevertir = claves.every((c) => estado.deseos.get(c) === completada);
+    if (debeRevertir) {
+      aplicarGrupoLocal(clave, nuevoEstado);
     }
-
-    marcarVisualmente(casilla, nuevoEstado);
-    actualizarContadorCategoria(categoria);
-    actualizarCabecera();
+  } else {
+    if (estado.deseos.get(clave) === completada) {
+      estado.deseos.set(clave, nuevoEstado);
+      aplicarHojaLocal(clave, nuevoEstado);
+    }
   }
+
+  actualizarVisualGrupo(tipo === "grupo" ? clave : claveGrupo);
+  actualizarContadorCategoria(categoria);
+  actualizarCabecera();
 
   mostrarAvisoGuardado(
     mensaje || "No se pudo guardar el cambio. Revisa los permisos de la carpeta."
@@ -323,6 +423,33 @@ function actualizarCabecera(respuesta = null) {
   elementos.contenedorBarra.setAttribute("aria-valuetext", texto);
 }
 
+function actualizarVisualGrupo(claveGrupo) {
+  if (!claveGrupo) {
+    return;
+  }
+  const claves = estado.clavesPorTarea.get(claveGrupo);
+  const detalle = estado.detallesTarea.get(claveGrupo);
+  if (!claves || !detalle) {
+    return;
+  }
+
+  const completadas = claves.reduce((n, c) => n + (estado.completadas.has(c) ? 1 : 0), 0);
+  const casilla = detalle.querySelector(`input.casilla-padre[data-clave="${cssEscape(claveGrupo)}"]`);
+  if (casilla) {
+    casilla.checked = completadas === claves.length && claves.length > 0;
+    casilla.indeterminate = completadas > 0 && completadas < claves.length;
+  }
+
+  const texto = detalle.querySelector(".texto-avance");
+  const relleno = detalle.querySelector(".barra-mini-relleno");
+  if (texto) {
+    texto.textContent = `${formatearNumero(completadas)} de ${formatearNumero(claves.length)}`;
+  }
+  if (relleno) {
+    relleno.style.width = claves.length > 0 ? `${(completadas * 100) / claves.length}%` : "0";
+  }
+}
+
 function actualizarContadorCategoria(categoria) {
   if (!categoria) {
     return;
@@ -334,13 +461,17 @@ function actualizarContadorCategoria(categoria) {
     return;
   }
 
+  detalle.querySelectorAll("details.grupo-tarea").forEach((grupo) => {
+    actualizarVisualGrupo(grupo.dataset.claveGrupo);
+  });
+
   const completadas = claves.reduce(
     (total, clave) => total + (estado.completadas.has(clave) ? 1 : 0),
     0
   );
 
-  const texto = detalle.querySelector(".texto-avance");
-  const relleno = detalle.querySelector(".barra-mini-relleno");
+  const texto = detalle.querySelector(":scope > summary .texto-avance");
+  const relleno = detalle.querySelector(":scope > summary .barra-mini-relleno");
   if (texto) {
     texto.textContent = `${formatearNumero(completadas)} de ${formatearNumero(claves.length)}`;
   }
@@ -365,7 +496,6 @@ async function reiniciarProgreso() {
   elementos.botonConfirmarReinicio.disabled = true;
 
   try {
-    // Esperamos los guardados pendientes para que no vuelvan a escribir después.
     await estado.cola;
     const respuesta = await window.pywebview.api.reiniciar();
 
@@ -515,4 +645,11 @@ function escapar(valor) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function cssEscape(valor) {
+  if (window.CSS && typeof window.CSS.escape === "function") {
+    return window.CSS.escape(valor);
+  }
+  return String(valor).replace(/["\\]/g, "\\$&");
 }

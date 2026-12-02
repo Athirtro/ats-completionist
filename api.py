@@ -20,6 +20,7 @@ class Api:
         self._almacen = Almacen(ruta_progreso)
         self._candado = threading.Lock()
         self._claves_validas = logica.claves_validas()
+        self._claves_por_grupo = self._construir_claves_por_grupo()
 
         completadas, avisos = self._almacen.cargar()
         ignoradas = len(completadas - self._claves_validas)
@@ -36,6 +37,19 @@ class Api:
                 }
             )
         self._avisos = avisos
+
+    def _construir_claves_por_grupo(self) -> dict[str, list[str]]:
+        grupos: dict[str, list[str]] = {}
+        for categoria in logica.arbol():
+            nombre_categoria = categoria["categoria"]
+            for tarea in categoria["tareas"]:
+                subtareas = tarea.get("subtareas") or []
+                if subtareas:
+                    clave_grupo = tarea.get("clave_grupo") or logica.clave(
+                        nombre_categoria, tarea["tarea"]
+                    )
+                    grupos[clave_grupo] = [s["clave"] for s in subtareas]
+        return grupos
 
     # ------------------------------------------------------------------
     # Métodos que usa la interfaz
@@ -55,13 +69,22 @@ class Api:
             return estado
 
     def marcar(self, clave: str, completada: bool) -> dict:
-        """Marca o desmarca una tarea y guarda el cambio al instante."""
+        """Marca o desmarca una subtarea/tarea y guarda el cambio al instante.
+
+        Si la clave corresponde a una tarea con subtareas, aplica el cambio a
+        todas sus subtareas (comportamiento de check-all).
+        """
         if not isinstance(clave, str) or not isinstance(completada, bool):
             return self._respuesta_error(
                 "La aplicación recibió datos no válidos. Inténtalo de nuevo."
             )
 
-        if clave not in self._claves_validas:
+        claves_objetivo: list[str]
+        if clave in self._claves_por_grupo:
+            claves_objetivo = self._claves_por_grupo[clave]
+        elif clave in self._claves_validas:
+            claves_objetivo = [clave]
+        else:
             return self._respuesta_error(
                 "Esa tarea ya no existe en la lista actual. "
                 "Cierra y vuelve a abrir la aplicación para actualizarla."
@@ -70,9 +93,10 @@ class Api:
         with self._candado:
             antes = set(self._completadas)
             if completada:
-                self._completadas.add(clave)
+                self._completadas.update(claves_objetivo)
             else:
-                self._completadas.discard(clave)
+                for clave_objetivo in claves_objetivo:
+                    self._completadas.discard(clave_objetivo)
 
             guardado, error = self._almacen.guardar(self._completadas)
             if not guardado:

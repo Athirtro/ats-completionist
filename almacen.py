@@ -15,11 +15,12 @@ from pathlib import Path
 
 # JSON no admite comentarios. Documentamos el formato con este campo reservado.
 DESCRIPCION_FORMATO = (
-    "Tareas completadas. Clave: Categoria|Tarea. "
+    "Subtareas completadas. Clave: Categoria|Tarea|Subtarea "
+    "(o Categoria|Tarea para tareas sin subtareas). "
     "Este archivo lo gestiona la aplicación; no hace falta editarlo a mano."
 )
 
-VERSION = 1
+VERSION = 2
 
 
 class Almacen:

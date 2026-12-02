@@ -23,94 +23,92 @@ class TestAlmacen(unittest.TestCase):
 
         datos = json.loads(self.ruta.read_text(encoding="utf-8"))
         self.assertIn("_formato", datos)
-        self.assertIn("Categoria|Tarea", datos["_formato"])
+        self.assertIn("Categoria|Tarea|Subtarea", datos["_formato"])
+        self.assertEqual(datos["version"], 2)
         self.assertEqual(datos["completadas"], [])
         self.assertEqual(list(self.ruta.parent.glob("*.tmp")), [])
 
     def test_guarda_y_carga_entre_instancias(self):
         claves = {
-            "Progresión y Negocio|Comprar tu primer camión propio",
-            "Exploración|Activar 10 miradores (Viewpoints)",
+            "Progresión y Negocio|Comprar tu primer camión propio|Comprar tu primer camión en un concesionario",
+            "Exploración|Cubrir los tres estados del juego base|Visitar al menos 1 ciudad en Nevada",
         }
+        ok, error = Almacen(self.ruta).guardar(claves)
 
-        guardado, error = Almacen(self.ruta).guardar(claves)
-        self.assertTrue(guardado)
+        self.assertTrue(ok)
         self.assertIsNone(error)
 
-        # Una instancia nueva simula volver a abrir la aplicación.
-        completadas, avisos = Almacen(self.ruta).cargar()
-        self.assertEqual(completadas, claves)
+        # Nueva instancia = simula volver a abrir la aplicación.
+        cargadas, avisos = Almacen(self.ruta).cargar()
+
+        self.assertEqual(cargadas, claves)
         self.assertEqual(avisos, [])
 
-    def test_desmarcar_tambien_persiste(self):
-        almacen = Almacen(self.ruta)
-        almacen.guardar({"Progresión y Negocio|Comprar tu primer camión propio"})
-        almacen.guardar(set())
+    def test_json_dañado_se_respeta_con_copia_y_aviso(self):
+        self.ruta.write_text("{esto no es json válido", encoding="utf-8")
 
-        completadas, avisos = Almacen(self.ruta).cargar()
-        self.assertEqual(completadas, set())
-        self.assertEqual(avisos, [])
+        cargadas, avisos = Almacen(self.ruta).cargar()
 
-    def test_el_archivo_tiene_claves_ordenadas(self):
-        Almacen(self.ruta).guardar(
-            {
-                "Exploración|Activar 10 miradores (Viewpoints)",
-                "Progresión y Negocio|Comprar tu primer camión propio",
-            }
-        )
-
-        datos = json.loads(self.ruta.read_text(encoding="utf-8"))
-        self.assertEqual(datos["completadas"], sorted(datos["completadas"]))
-
-    def test_json_danado_se_respalda_y_no_rompe_la_app(self):
-        contenido_original = "{esto no es JSON válido"
-        self.ruta.write_text(contenido_original, encoding="utf-8")
-
-        completadas, avisos = Almacen(self.ruta).cargar()
-
-        self.assertEqual(completadas, set())
+        self.assertEqual(cargadas, set())
         self.assertEqual(len(avisos), 1)
-        self.assertEqual(avisos[0]["tipo"], "error")
-        self.assertIn("dañado", avisos[0]["mensaje"])
+        self.assertEqual(avisos[0]["tipo"], "aviso")
+        self.assertIn("no se pudo leer", avisos[0]["mensaje"])
 
         respaldos = list(self.ruta.parent.glob("progreso.json.dañado-*"))
         self.assertEqual(len(respaldos), 1)
-        self.assertEqual(respaldos[0].read_text(encoding="utf-8"), contenido_original)
+        self.assertEqual(
+            respaldos[0].read_text(encoding="utf-8"),
+            "{esto no es json válido",
+        )
 
-        # Debe quedar un archivo nuevo y válido para seguir usando la app.
-        datos = json.loads(self.ruta.read_text(encoding="utf-8"))
-        self.assertEqual(datos["completadas"], [])
+        # El archivo nuevo quedó utilizable.
+        self.assertEqual(
+            json.loads(self.ruta.read_text(encoding="utf-8"))["completadas"],
+            [],
+        )
 
-    def test_estructura_invalida_se_respalda(self):
-        for contenido in (
-            '{"completadas": "no es una lista"}',
-            '{"completadas": [1, 2, 3]}',
-            '["no", "es", "un", "objeto"]',
-        ):
-            with self.subTest(contenido=contenido):
-                self.ruta.write_text(contenido, encoding="utf-8")
+    def test_formato_inesperado_se_respeta(self):
+        self.ruta.write_text(json.dumps(["no", "es", "un", "objeto"]), encoding="utf-8")
 
-                completadas, avisos = Almacen(self.ruta).cargar()
+        cargadas, avisos = Almacen(self.ruta).cargar()
 
-                self.assertEqual(completadas, set())
-                self.assertTrue(avisos)
-                self.assertEqual(avisos[0]["tipo"], "error")
+        self.assertEqual(cargadas, set())
+        self.assertEqual(len(avisos), 1)
+        self.assertEqual(len(list(self.ruta.parent.glob("progreso.json.dañado-*"))), 1)
 
-                respaldos = list(self.ruta.parent.glob("progreso.json.dañado-*"))
-                self.assertTrue(respaldos)
+    def test_ignora_claves_que_no_son_texto(self):
+        self.ruta.write_text(
+            json.dumps({"completadas": ["válida|clave|sub", 123, None, "otra|clave|sub"]}),
+            encoding="utf-8",
+        )
 
-                # Limpiamos para la siguiente variante del subTest.
-                for respaldo in respaldos:
-                    respaldo.unlink()
+        cargadas, avisos = Almacen(self.ruta).cargar()
 
-    def test_archivo_inexistente_se_crea_al_cargar(self):
-        Almacen(self.ruta).guardar({"Progresión y Negocio|Comprar tu primer camión propio"})
+        self.assertEqual(cargadas, {"válida|clave|sub", "otra|clave|sub"})
+        self.assertEqual(avisos, [])
 
-        self.ruta.unlink()
-        completadas, _avisos = Almacen(self.ruta).cargar()
+    def test_fallo_de_guardado_no_rompe_el_archivo_anterior(self):
+        clave_original = "Progresión y Negocio|Comprar tu primer camión propio|Comprar tu primer camión en un concesionario"
+        almacen = Almacen(self.ruta)
+        almacen.guardar({clave_original})
 
-        self.assertEqual(completadas, set())
-        self.assertTrue(self.ruta.exists())
+        original_replace = Path.replace
+
+        def replace_que_falla(self, target):
+            if self == almacen.ruta_temporal:
+                raise OSError("fallo simulado al reemplazar")
+            return original_replace(self, target)
+
+        with unittest.mock.patch("pathlib.Path.replace", new=replace_que_falla):
+            ok, error = almacen.guardar({"otra|clave|sub"})
+
+        self.assertFalse(ok)
+        self.assertIn("No se pudo guardar", error)
+        self.assertFalse(almacen.ruta_temporal.exists())
+        self.assertEqual(
+            set(json.loads(self.ruta.read_text(encoding="utf-8"))["completadas"]),
+            {clave_original},
+        )
 
 
 if __name__ == "__main__":

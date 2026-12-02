@@ -358,3 +358,83 @@ body {
     width: 5rem;
   }
 }
+
+/* --------------------------------------------------------- Tareas y subtareas */
+
+.grupo-tarea {
+  border: 1px solid rgba(69, 85, 101, 0.45);
+  border-radius: 0.55rem;
+  margin: 0.35rem 0.6rem;
+  background: rgba(43, 53, 63, 0.35);
+}
+
+.grupo-tarea > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.grupo-tarea > summary::-webkit-details-marker {
+  display: none;
+}
+
+.grupo-tarea > summary::before {
+  content: "▸";
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+  width: 1rem;
+  flex: 0 0 1rem;
+}
+
+.grupo-tarea[open] > summary::before {
+  content: "▾";
+}
+
+.etiqueta-tarea-padre {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  flex: 1;
+  margin: 0;
+  cursor: pointer;
+}
+
+.casilla-padre {
+  margin-top: 0.25rem;
+}
+
+.avance-tarea .texto-avance {
+  font-size: 0.8rem;
+  min-width: 3.6rem;
+}
+
+.avance-tarea .barra-mini {
+  width: 5rem;
+  height: 0.45rem;
+}
+
+.contenido-subtareas {
+  padding: 0 0.4rem 0.45rem 2rem;
+}
+
+.fila-subtarea {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid rgba(69, 85, 101, 0.3);
+}
+
+.fila-subtarea:last-child {
+  border-bottom: 0;
+}
+
+.fila-subtarea .nombre-tarea {
+  font-size: 0.97rem;
+  font-weight: 500;
+}
+
+.fila-subtarea .detalle-tarea {
+  font-size: 0.85rem;
+}

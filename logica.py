@@ -12,45 +12,117 @@ import config
 SEPARADOR = "|"
 
 
-def clave(categoria: str, tarea: str) -> str:
-    """Identificador legible y estable de una tarea."""
-    return SEPARADOR.join((categoria, tarea))
+def clave(categoria: str, tarea: str, subtarea: str | None = None) -> str:
+    """Identificador legible y estable de un ítem marcable.
+
+    Las subtareas usan ``Categoria|Tarea|Subtarea``. Las tareas sin subtareas
+    (hojas directas) usan ``Categoria|Tarea``.
+    """
+    partes = [categoria, tarea]
+    if subtarea is not None:
+        partes.append(subtarea)
+    return SEPARADOR.join(partes)
 
 
-def generar_combinaciones() -> Iterator[tuple[str, str]]:
-    """Recorre todas las tareas definidas en la configuración."""
+def _subtareas_de(tarea: dict) -> list[dict]:
+    subtareas = tarea.get("subtareas")
+    if isinstance(subtareas, list) and subtareas:
+        return subtareas
+    return []
+
+
+def es_tarea_con_subtareas(tarea: dict) -> bool:
+    return bool(_subtareas_de(tarea))
+
+
+def generar_hojas() -> Iterator[tuple[str, str, str | None]]:
+    """Recorre todos los ítems marcables (hojas).
+
+    Devuelve (categoria, tarea, subtarea). ``subtarea`` es None cuando la tarea
+    es una hoja directa sin subtareas.
+    """
     for categoria in config.CATEGORIAS:
         for tarea in categoria["tareas"]:
-            yield categoria["nombre"], tarea["nombre"]
+            subtareas = _subtareas_de(tarea)
+            if subtareas:
+                for subtarea in subtareas:
+                    yield categoria["nombre"], tarea["nombre"], subtarea["nombre"]
+            else:
+                yield categoria["nombre"], tarea["nombre"], None
+
+
+def generar_combinaciones() -> Iterator[tuple[str, str, str | None]]:
+    """Alias compatible: recorre hojas marcables."""
+    yield from generar_hojas()
+
+
+def claves_de_tarea(categoria: str, tarea: dict) -> list[str]:
+    """Claves de todas las hojas marcables dentro de una tarea."""
+    nombre_tarea = tarea["nombre"]
+    subtareas = _subtareas_de(tarea)
+    if subtareas:
+        return [clave(categoria, nombre_tarea, s["nombre"]) for s in subtareas]
+    return [clave(categoria, nombre_tarea)]
+
+
+def claves_de_categoria(categoria: dict) -> list[str]:
+    claves: list[str] = []
+    for tarea in categoria["tareas"]:
+        claves.extend(claves_de_tarea(categoria["nombre"], tarea))
+    return claves
 
 
 def total_combinaciones() -> int:
-    return sum(len(categoria["tareas"]) for categoria in config.CATEGORIAS)
+    """Total de ítems marcables (hojas)."""
+    return sum(1 for _ in generar_hojas())
 
 
 def claves_validas() -> set[str]:
-    return {clave(*combinacion) for combinacion in generar_combinaciones()}
+    return {clave(*combinacion) for combinacion in generar_hojas()}
 
 
 def arbol() -> list[dict]:
-    """Agrupa las tareas por categoría para la interfaz.
+    """Agrupa tareas por categoría para la interfaz.
 
-    La estructura tiene dos niveles (categoría → tareas). El JavaScript
-    solo recorre este árbol.
+    Cada tarea puede incluir ``subtareas``. Las hojas marcables siempre exponen
+    ``clave``.
     """
-    return [
-        {
-            "categoria": categoria["nombre"],
-            "tareas": [
-                {
-                    "tarea": tarea["nombre"],
-                    "detalle": tarea.get("detalle", ""),
-                }
-                for tarea in categoria["tareas"]
-            ],
-        }
-        for categoria in config.CATEGORIAS
-    ]
+    resultado = []
+    for categoria in config.CATEGORIAS:
+        tareas = []
+        for tarea in categoria["tareas"]:
+            subtareas = _subtareas_de(tarea)
+            if subtareas:
+                tareas.append(
+                    {
+                        "tarea": tarea["nombre"],
+                        "detalle": tarea.get("detalle", ""),
+                        "clave_grupo": clave(categoria["nombre"], tarea["nombre"]),
+                        "subtareas": [
+                            {
+                                "subtarea": subtarea["nombre"],
+                                "detalle": subtarea.get("detalle", ""),
+                                "clave": clave(
+                                    categoria["nombre"],
+                                    tarea["nombre"],
+                                    subtarea["nombre"],
+                                ),
+                            }
+                            for subtarea in subtareas
+                        ],
+                    }
+                )
+            else:
+                tareas.append(
+                    {
+                        "tarea": tarea["nombre"],
+                        "detalle": tarea.get("detalle", ""),
+                        "clave": clave(categoria["nombre"], tarea["nombre"]),
+                        "subtareas": [],
+                    }
+                )
+        resultado.append({"categoria": categoria["nombre"], "tareas": tareas})
+    return resultado
 
 
 def porcentaje(completadas: int, total: int) -> float:
