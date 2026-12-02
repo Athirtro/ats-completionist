@@ -105,7 +105,7 @@ class TestAlmacen(unittest.TestCase):
 
         self.assertFalse(ok)
         self.assertIn("No se pudo guardar", error)
-        self.assertFalse(almacen.ruta_temporal.exists())
+        self.assertEqual(list(self.ruta.parent.glob("*.tmp")), [])
         self.assertEqual(
             set(json.loads(self.ruta.read_text(encoding="utf-8"))["completadas"]),
             {clave_original},
